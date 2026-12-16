@@ -1,7 +1,7 @@
 name: flag_maker_mobile
-description: "The make-an-app starter: sign-in, updates, walkthrough, errors, release."
+description: "מייקר דגלים: Flag Maker on the phone (the server does the work)."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.13.3
@@ -44,3 +44,21 @@ flutter:
     - family: Rubik
       fonts:
         - asset: assets/fonts/Rubik.ttf
+
+# The microphone-flag icon (assets/icon, drawn by a script; regenerate with
+# `dart run flutter_launcher_icons`). Adaptive art stays in the 66% safe circle.
+flutter_launcher_icons:
+  android: true
+  image_path: assets/icon/icon.png
+  adaptive_icon_background: "#141A24"
+  adaptive_icon_foreground: assets/icon/foreground.png
+  min_sdk_android: 21
+  web:
+    generate: true
+    image_path: assets/icon/square.png
+    background_color: "#141A24"
+    theme_color: "#141A24"
+  windows:
+    generate: true
+    image_path: assets/icon/icon.png
+    icon_size: 256

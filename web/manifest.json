@@ -3,11 +3,13 @@
     "short_name": "מייקר דגלים",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#F6FAF8",
-    "theme_color": "#047857",
+    "background_color": "#141A24",
+    "theme_color": "#141A24",
     "description": "מייקר דגלים",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
+    "lang": "he",
+    "dir": "rtl",
     "icons": [
         {
             "src": "icons/Icon-192.png",
@@ -31,7 +33,5 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ],
-    "lang": "he",
-    "dir": "rtl"
+    ]
 }
