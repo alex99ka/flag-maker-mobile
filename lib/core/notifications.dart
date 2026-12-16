@@ -18,7 +18,6 @@ import 'update.dart';
 ///
 /// The types every app starts with. A new app adds its own.
 const notificationTypes = <String, String>{
-  'items': 'כשמישהו אחר מוסיף משהו',
   'updates': 'כשיש גרסה חדשה',
   'morning': 'סיכום בוקר',
 };

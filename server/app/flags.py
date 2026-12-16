@@ -232,12 +232,16 @@ def _dir(build_id: str) -> Path:
     return data() / "builds" / build_id
 
 
+_state_lock = threading.Lock()  # the worker writes while the phone polls: never read a half-written file
+
+
 def _state(d: Path, **kw) -> dict:
     p = d / "state.json"
-    state = json.loads(p.read_text(encoding="utf8")) if p.exists() else {}
-    if kw:
-        state.update(kw)
-        p.write_text(json.dumps(state, ensure_ascii=False), encoding="utf8")
+    with _state_lock:
+        state = json.loads(p.read_text(encoding="utf8")) if p.exists() else {}
+        if kw:
+            state.update(kw)
+            p.write_text(json.dumps(state, ensure_ascii=False), encoding="utf8")
     return state
 
 

@@ -8,7 +8,6 @@ import '../core/app_info.dart';
 import '../core/auth.dart';
 import '../core/diagnostics.dart';
 import '../core/errors.dart';
-import '../core/export.dart';
 import '../core/home_widgets.dart';
 import '../core/lock.dart';
 import '../core/notifications.dart';
@@ -253,21 +252,6 @@ class _SettingsPageState extends State<SettingsPage> {
           title: const Text('מצב המערכת'),
           onTap: () => Navigator.push(context,
               MaterialPageRoute<void>(builder: (_) => const DiagnosticsPage())),
-        ),
-
-        _Section('נתונים'),
-        ListTile(
-          leading: const Icon(Icons.download_outlined),
-          title: const Text('ייצוא נתונים'),
-          subtitle: const Text('JSON וקובץ CSV לאקסל'),
-          onTap: () async {
-            try {
-              final n = await exportData();
-              _say('יוצאו $n רשומות');
-            } catch (e) {
-              showError(_messenger, e, 'הייצוא נכשל');
-            }
-          },
         ),
 
         _Section('חשבון'),

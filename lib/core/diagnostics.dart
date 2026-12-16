@@ -54,11 +54,9 @@ Future<List<Check>> runDiagnostics() async {
     try {
       final h = await server('GET', '/health');
       checks.add(const Check('השרת בבית', 'עונה', ok: true));
-      final backup = h['last_backup'] as String?;
-      final fresh = backup != null &&
-          DateTime.now().difference(DateTime.parse(backup)).inHours < 36;
-      checks.add(Check('גיבוי אחרון', backup?.substring(0, 16) ?? 'אין עדיין',
-          ok: fresh));
+      checks.add(Check('מנוע הדגלים', 'גרסה ${h['engine'] ?? '?'}', ok: h['engine'] != null));
+      checks.add(Check('Bambu בשרת', h['bambu'] == true ? 'מותקן' : 'לא נמצא', ok: h['bambu'] == true));
+      checks.add(Check('חיבור ל-CRM', h['crm'] == true ? 'מוגדר' : 'חסרים כתובת או מפתח', ok: h['crm'] == true));
     } catch (e) {
       final error = classify(e);
       checks.add(Check('השרת בבית', '${error.why} (קוד ${error.code})', ok: false));

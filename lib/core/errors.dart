@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show SocketException, HttpException;
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -13,6 +14,8 @@ import 'app_info.dart';
 ///
 /// Letters: N connection · A account · G Google sign-in · D data (Firestore)
 /// · U updates · S the home server · P the device · X unexpected.
+/// This app: M the flag (the engine refused or failed) · B Bambu and the CRM,
+/// behind the server. The server sends M/B/S codes with its own Hebrew message.
 /// A new app adds its own letters (Y for an invoicing API, C for AI…) and a
 /// line per code in test/errors_test.dart. Never bare numbers: they read as
 /// HTTP statuses.
@@ -69,6 +72,21 @@ abstract final class Errors {
       'מנסים שוב בעוד כמה דקות. אם זה נמשך, צריך לבדוק שהשרת דלוק');
   static const serverBug =
       AppError('S2', 'תקלה בשרת', 'מנסים שוב. אם זה חוזר, שולחים את הקוד');
+  static const rateLimited =
+      AppError('S3', 'יותר מדי בקשות לשרת', 'מחכים רגע ומנסים שוב');
+
+  static const flagRefused = AppError('M1', 'אי אפשר לבנות את הדגל בהגדרות האלה',
+      'משנים את ההגדרה שבהודעה');
+  static const buildFailed = AppError('M2', 'בניית התלת מימד נכשלה',
+      'מנסים שוב. אם זה חוזר, שולחים את הקוד');
+  static const buildGone =
+      AppError('M3', 'הבנייה לא נמצאה בשרת', 'בונים שוב (בנייה נשמרת יום)');
+  static const cannotSend = AppError('M4', 'אי אפשר לשלוח את הבנייה הזו',
+      'בונים שוב ושולחים');
+  static const bambuFailed = AppError('B1', 'Bambu בשרת לא הכין את הפרויקט',
+      'מנסים שוב. אם זה חוזר, שולחים את הקוד');
+  static const crmFailed = AppError('B2', 'ה-CRM לא קיבל את הבקשה',
+      'בודקים שה-CRM עובד ומנסים שוב');
 
   static const noBiometrics = AppError('P1', 'אין טביעת אצבע מוגדרת בטלפון',
       'מגדירים טביעת אצבע בהגדרות הטלפון וחוזרים');
@@ -83,8 +101,9 @@ abstract final class Errors {
     noConnection, tooSlow, notAllowed, signedOut, accountDisabled,
     tooManyTries, googleCancelled, googleNotSetUp, googleFailed, noPermission,
     dataUnavailable, quotaExceeded, updateCheckFailed, updateCorrupt,
-    updateNotAllowed, updateTooOld, serverDown, serverBug, noBiometrics,
-    notificationsBlocked, notificationsNeedHomeScreen,
+    updateNotAllowed, updateTooOld, serverDown, serverBug, rateLimited,
+    flagRefused, buildFailed, buildGone, cannotSend, bambuFailed, crmFailed,
+    noBiometrics, notificationsBlocked, notificationsNeedHomeScreen,
   ];
 }
 
@@ -94,12 +113,24 @@ class ServerException implements Exception {
   final int status;
   final String message;
 
+  /// The server's own error: `{"detail": {"code": "M1", "message": "..."}}`.
+  ({String code, String message})? get detail {
+    try {
+      final d = (jsonDecode(message) as Map)['detail'];
+      if (d is Map && d['code'] is String) {
+        return (code: d['code'] as String, message: '${d['message'] ?? ''}');
+      }
+    } catch (_) {}
+    return null;
+  }
+
   @override
   String toString() => 'ServerException($status, $message)';
 }
 
 AppError classify(Object e) => switch (e) {
       AppError() => e,
+      ServerException(detail: final d?) => _fromServer(d.code, d.message),
       TimeoutException() => Errors.tooSlow,
       SocketException() || HttpException() => Errors.noConnection,
       FirebaseAuthException(code: 'network-request-failed') =>
@@ -181,4 +212,11 @@ Future<List<String>> recentErrors() async {
   } catch (_) {
     return [];
   }
+}
+
+/// The catalog's entry for a server code, with the server's more specific
+/// message as the reason (e.g. which setting the engine refused).
+AppError _fromServer(String code, String message) {
+  final known = Errors.all.where((e) => e.code == code).firstOrNull ?? Errors.serverBug;
+  return AppError(known.code, message.isEmpty ? known.why : message, known.todo);
 }

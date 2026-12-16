@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// The collections Settings › "ייצוא נתונים" writes out. A new app lists its own.
-const exportedCollections = ['items'];
+// shortcut: nothing to export yet (designs live in the CRM, drafts on the device); add collections when the app stores its own data.
+const exportedCollections = <String>[];
 
 /// One JSON with everything, plus a CSV per collection for a spreadsheet.
 /// Android and the web: the share sheet (the web downloads). Windows: a save

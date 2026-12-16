@@ -30,6 +30,15 @@ void main() {
       expect(classify(const ServerException(403, '')).code, 'A1');
       expect(classify(Exception('boom')).code, 'X1');
     });
+
+    test("the server's own code and message win over the status", () {
+      const body = '{"detail": {"code": "M1", "message": "השם ארוך מדי"}}';
+      final e = classify(const ServerException(422, body));
+      expect((e.code, e.why), ('M1', 'השם ארוך מדי'));
+      expect(classify(const ServerException(502, '{"detail": {"code": "B2", "message": ""}}')).code, 'B2');
+      expect(classify(const ServerException(500, '{"detail": {"code": "Q9", "message": "x"}}')).code, 'S2');
+      expect(classify(const ServerException(401, '{"detail": "bad token"}')).code, 'A1');
+    });
   });
 
   group('versions', () {

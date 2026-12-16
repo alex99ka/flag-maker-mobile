@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
@@ -12,14 +10,14 @@ import '../core/lock.dart';
 import '../core/notifications.dart';
 import '../core/tour.dart';
 import '../core/update.dart';
+import '../flag/api.dart';
+import '../flag/editor_screen.dart';
 import '../core/web_update.dart';
 import 'settings_page.dart';
 import 'skeleton.dart';
 import 'update_banner.dart';
 
-/// The example feature: one shared list. It exists to show every UI standard
-/// working (skeleton, quick add, long-press menu, undo, pull to refresh,
-/// empty state) and to be replaced by the real app's screens.
+/// The CRM's open flag requests. Tapping one opens its design.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -27,11 +25,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-final _items = FirebaseFirestore.instance.collection('items');
-
 class _HomeScreenState extends State<HomeScreen> {
-  final _add = TextEditingController();
-  final _addFocus = FocusNode();
+  late Future<List<Map<String, dynamic>>> _requests = _fetch();
   late final AppLifecycleListener _lifecycle;
   StreamSubscription<Uri?>? _widgetTaps;
 
@@ -42,10 +37,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _checkUpdates();
     _lifecycle = AppLifecycleListener(onResume: _checkUpdates);
     WidgetsBinding.instance.addPostFrameCallback((_) => _afterFirstFrame());
-    // The quick-add home widget opens the app ready to type.
-    _widgetTaps = listenWidgetTaps((action) {
-      if (action == 'add') _addFocus.requestFocus();
-    });
+    // A tap on a home widget just opens the list, fresh.
+    _widgetTaps = listenWidgetTaps((_) => _refresh());
   }
 
   void _checkUpdates() {
@@ -101,79 +94,21 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _lifecycle.dispose();
     _widgetTaps?.cancel();
-    _add.dispose();
-    _addFocus.dispose();
     super.dispose();
   }
 
-  Future<void> _addItem(String text) async {
-    final title = text.trim();
-    if (title.isEmpty) return;
-    _add.clear();
-    final u = FirebaseAuth.instance.currentUser!;
-    // Not awaited: Firestore applies it locally at once and queues it offline.
-    _items.add({
-      'title': title,
-      'done': false,
-      'by': u.uid,
-      'byName': u.displayName,
-      'createdAt': FieldValue.serverTimestamp(),
-    }).catchError((Object e) {
-      if (mounted) showError(ScaffoldMessenger.of(context), e, 'ההוספה נכשלה');
-      return _items.doc();
-    });
+  Future<List<Map<String, dynamic>>> _fetch() async {
+    final list = await FlagApi.requests();
+    updateHomeWidgets(open: list.length, titles: [for (final r in list.take(3)) '${r['title']}']);
+    return list;
   }
 
-  /// Delete now, undo for 5 seconds: no confirm dialog for what can be undone.
-  void _delete(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data();
-    doc.reference.delete();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      duration: const Duration(seconds: 5),
-      content: Text('"${data['title']}" נמחק'),
-      action: SnackBarAction(label: 'ביטול', onPressed: () => doc.reference.set(data)),
-    ));
+  Future<void> _refresh() async {
+    _checkUpdates();
+    final f = _fetch();
+    setState(() => _requests = f);
+    await f.catchError((_) => <Map<String, dynamic>>[]);
   }
-
-  Future<void> _rename(QueryDocumentSnapshot<Map<String, dynamic>> doc) async {
-    final c = TextEditingController(text: '${doc['title']}');
-    final title = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('עריכה'),
-        content: TextField(controller: c, autofocus: true, onSubmitted: (v) => Navigator.pop(ctx, v)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ביטול')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('שמירה')),
-        ],
-      ),
-    );
-    if (title != null && title.trim().isNotEmpty) doc.reference.update({'title': title.trim()});
-  }
-
-  void _menu(QueryDocumentSnapshot<Map<String, dynamic>> doc) => showModalBottomSheet<void>(
-        context: context,
-        builder: (c) => SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('עריכה'),
-              onTap: () {
-                Navigator.pop(c);
-                _rename(doc);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('מחיקה'),
-              onTap: () {
-                Navigator.pop(c);
-                _delete(doc);
-              },
-            ),
-          ]),
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -194,79 +129,70 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: Column(children: [
         const UpdateBanner(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: TourTarget(
-            'home.add',
-            child: TextField(
-              controller: _add,
-              focusNode: _addFocus,
-              textInputAction: TextInputAction.done,
-              onSubmitted: _addItem,
-              decoration: const InputDecoration(
-                hintText: 'הוספה מהירה…',
-                prefixIcon: Icon(Icons.add),
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-        ),
         Expanded(
-          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: _items.orderBy('createdAt', descending: true).snapshots(),
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _requests,
             builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) return const SkeletonList();
+              // Every state can be pulled to refresh, the error and the empty list too.
+              final Widget body;
               if (snap.hasError) {
-                return Center(child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(errorText(snap.error!, 'טעינת הרשימה נכשלה'),
-                      textAlign: TextAlign.center),
-                ));
+                body = _message(errorText(snap.error!, 'טעינת הבקשות מה-CRM נכשלה'),
+                    action: FilledButton(onPressed: _refresh, child: const Text('לנסות שוב')));
+              } else if (snap.data!.isEmpty) {
+                body = _message('אין בקשות דגל פתוחות ב-CRM.');
+              } else {
+                final list = snap.data!;
+                body = ListView.builder(
+                  padding: const EdgeInsets.only(top: 8, bottom: 24),
+                  itemCount: list.length,
+                  itemBuilder: (_, i) {
+                    final tile = _RequestTile(list[i], onTap: () => Navigator.push(context,
+                        MaterialPageRoute<void>(builder: (_) => EditorScreen(request: list[i]))));
+                    return i == 0 ? TourTarget('home.first', child: tile) : tile;
+                  },
+                );
               }
-              if (!snap.hasData) return const SkeletonList();
-              final docs = snap.data!.docs;
-              final open = docs.where((d) => d['done'] != true);
-              updateHomeWidgets(
-                  open: open.length,
-                  titles: [for (final d in open.take(3)) '${d['title']}']);
-              return RefreshIndicator(
-                // Live already; a pull also checks for updates and re-reads
-                // from the server, so it's never a dead gesture.
-                onRefresh: () async {
-                  _checkUpdates();
-                  await _items.get(const GetOptions(source: Source.server))
-                      .timeout(const Duration(seconds: 10))
-                      .catchError((_) => snap.data!);
-                },
-                child: docs.isEmpty
-                    ? ListView(children: const [
-                        SizedBox(height: 120),
-                        Center(child: Text('הרשימה ריקה. מוסיפים בשורה למעלה.')),
-                      ])
-                    : ListView.builder(
-                        itemCount: docs.length,
-                        itemBuilder: (_, i) {
-                          final d = docs[i];
-                          final tile = CheckboxListTile(
-                            value: d['done'] == true,
-                            onChanged: (v) => d.reference.update({'done': v}),
-                            title: Text('${d['title']}'),
-                            subtitle: d['by'] != FirebaseAuth.instance.currentUser?.uid
-                                ? Text('נוסף ע״י ${d.data()['byName'] ?? ''}')
-                                : null,
-                            controlAffinity: ListTileControlAffinity.leading,
-                          );
-                          return GestureDetector(
-                            key: ValueKey(d.id),
-                            onLongPress: () => _menu(d),
-                            child: i == 0 ? TourTarget('home.first', child: tile) : tile,
-                          );
-                        },
-                      ),
-              );
+              return RefreshIndicator(onRefresh: _refresh, child: body);
             },
           ),
         ),
       ]),
+    );
+  }
+
+  Widget _message(String text, {Widget? action}) => ListView(children: [
+        const SizedBox(height: 120),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(text, textAlign: TextAlign.center),
+        ),
+        if (action != null) Center(child: Padding(padding: const EdgeInsets.all(12), child: action)),
+      ]);
+}
+
+class _RequestTile extends StatelessWidget {
+  const _RequestTile(this.r, {required this.onTap});
+  final Map<String, dynamic> r;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = r['latestVersion'];
+    final details = [
+      if ('${r['customer'] ?? ''}'.isNotEmpty) '${r['customer']}',
+      if (r['qty'] != null) '${r['qty']} יח׳',
+      v == null || v == 0 ? 'עוד אין גרסה' : 'גרסה $v',
+    ].join(' · ');
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: ListTile(
+        leading: const Icon(Icons.flag_outlined),
+        title: Text('${r['title'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(details),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
     );
   }
 }

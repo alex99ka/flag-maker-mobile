@@ -90,7 +90,7 @@ def limit(user: dict, kind: str) -> None:
     while q and now - q[0] > seconds:
         q.popleft()
     if len(q) >= n:
-        raise HTTPException(429, {"code": "N2", "message": "יותר מדי בקשות. מחכים רגע ומנסים שוב."})
+        raise HTTPException(429, {"code": "S3", "message": "יותר מדי בקשות. מחכים רגע ומנסים שוב."})
     q.append(now)
 
 
