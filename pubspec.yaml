@@ -45,19 +45,19 @@ flutter:
       fonts:
         - asset: assets/fonts/Rubik.ttf
 
-# The microphone-flag icon (assets/icon, drawn by a script; regenerate with
+# The PC Flag Maker's icon (app/assets/app_icon.svg, drawn at 1024 px; regenerate with
 # `dart run flutter_launcher_icons`). Adaptive art stays in the 66% safe circle.
 flutter_launcher_icons:
   android: true
   image_path: assets/icon/icon.png
-  adaptive_icon_background: "#141A24"
+  adaptive_icon_background: "#12263A"
   adaptive_icon_foreground: assets/icon/foreground.png
   min_sdk_android: 21
   web:
     generate: true
     image_path: assets/icon/square.png
-    background_color: "#141A24"
-    theme_color: "#141A24"
+    background_color: "#12263A"
+    theme_color: "#12263A"
   windows:
     generate: true
     image_path: assets/icon/icon.png
