@@ -109,6 +109,7 @@ class Design(BaseModel):
 class Send(BaseModel):
     request_id: str = Field(min_length=1, max_length=100)
     note: str = Field(default="", max_length=1000)
+    title: str = Field(default="", max_length=200)  # for the push when it's up
 
 
 @app.get("/api/schema")
@@ -156,7 +157,7 @@ def spin(build_id: str, _: User, assembled: bool = False) -> FileResponse:
 def send(build_id: str, s: Send, user: User) -> dict:
     limit(user, "send")
     try:
-        flags.start_send(build_id, s.request_id, s.note)
+        flags.start_send(build_id, s.request_id, s.note, user.get("uid", ""), s.title)
     except (KeyError, flags.FlagError) as e:
         raise HTTPException(409, {"code": "M4", "message": str(e)}) from None
     return {"ok": True}

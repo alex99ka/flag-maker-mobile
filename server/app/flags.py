@@ -303,15 +303,28 @@ def crm() -> dict:
     return {"url": os.environ.get("CRM_URL", "").rstrip("/"), "key": os.environ.get("CRM_KEY", "")}
 
 
-def start_send(build_id: str, request_id: str, note: str) -> None:
+def start_send(build_id: str, request_id: str, note: str, uid: str = "", title: str = "") -> None:
     d = _dir(build_id)
     if _state(d).get("state") not in ("built", "send_failed"):
         raise FlagError("אפשר לשלוח רק דגל שנבנה, פעם אחת")
     _state(d, state="sending", step="bambu")
-    _worker.submit(_send, d, request_id, note)
+    _worker.submit(_send, d, request_id, note, uid, title)
 
 
-def _send(d: Path, request_id: str, note: str) -> None:
+def _notify(uid: str, title: str, body: str, data: dict) -> None:
+    """A push to the phone that sent it (the user may have left the screen). Never fails the send."""
+    if not uid:
+        return
+    try:
+        from . import firebase, jobs
+
+        doc = firebase.db().document(f"users/{uid}").get()
+        jobs.send_to([(uid, doc.to_dict() or {})], "versions", title, body, data)
+    except Exception:  # noqa: BLE001
+        log.exception("push failed")
+
+
+def _send(d: Path, request_id: str, note: str, uid: str = "", title: str = "") -> None:
     try:
         o = replace(Options(**{k: tuple(v) if isinstance(v, list) and KINDS.get(k) in (tuple, "tuple") else v
                                for k, v in json.loads((d / "options.json").read_text(encoding="utf8")).items()}), export_color="all")  # the client always gets the whole design
@@ -333,11 +346,14 @@ def _send(d: Path, request_id: str, note: str) -> None:
         _state(d, step="upload")
         v = crm_link.send(crm(), request_id, dict(preview=path.with_suffix(".png"), model=path, recipe=recipe, spin=d / "spin.jpg", spin_asm=d / "spin_asm.jpg"), note, estimate)
         _state(d, state="sent", step=None, version=v.get("n"), version_id=v.get("id"))
+        _notify(uid, f"גרסה {v.get('n')} עלתה ל-CRM", title, {"route": "/request", "id": request_id})
     except crm_link.CrmError as e:
         _state(d, state="send_failed", code="B2", error=str(e))
+        _notify(uid, "השליחה ל-CRM נכשלה", f"{title} (קוד B2)", {"route": "/request", "id": request_id})
     except Exception as e:  # noqa: BLE001
         log.exception("send failed")
         _state(d, state="send_failed", code="B1", error=str(e)[-500:])
+        _notify(uid, "השליחה ל-CRM נכשלה", f"{title} (קוד B1)", {"route": "/request", "id": request_id})
     finally:
         shutil.rmtree(d / "work", ignore_errors=True)
 

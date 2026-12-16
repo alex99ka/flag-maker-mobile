@@ -22,6 +22,24 @@ abstract final class FlagApi {
   static Future<List<Map<String, dynamic>>> requests() async =>
       [for (final r in await server('GET', '/api/requests') as List) r as Map<String, dynamic>];
 
+  /// Starts the 3D pictures (36 turns) on the server; returns the build id.
+  static Future<String> startBuild(Map<String, dynamic> options) async =>
+      '${(await server('POST', '/api/builds', {'options': options}) as Map)['id']}';
+
+  /// {state: building|built|failed|sending|sent|send_failed, step, code,
+  /// error, assembled, version}.
+  static Future<Map<String, dynamic>> build(String id) async =>
+      (await server('GET', '/api/builds/$id', null, const Duration(seconds: 15)) as Map)
+          .cast<String, dynamic>();
+
+  /// The 6 × 6 sheet of turns, the flag alone or on the handle.
+  static Future<Uint8List> spin(String id, {bool assembled = false}) =>
+      serverBytes('/api/builds/$id/spin.jpg?assembled=$assembled');
+
+  /// Bambu makes the 3MF on the server and it goes to the CRM as a new version.
+  static Future<void> send(String id, {required String requestId, String note = '', String title = ''}) =>
+      server('POST', '/api/builds/$id/send', {'request_id': requestId, 'note': note, 'title': title});
+
   /// A saved CRM version (from the PC or the phone) as settings.
   static Future<Map<String, dynamic>> version(String id) async =>
       ((await server('GET', '/api/versions/${Uri.encodeComponent(id)}')

@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flag_maker_mobile/core/errors.dart';
 import 'package:flag_maker_mobile/flag/api.dart';
+import 'package:flag_maker_mobile/flag/build_screen.dart';
 import 'package:flag_maker_mobile/flag/flag_form.dart';
 import 'package:flag_maker_mobile/flag/history.dart';
 import 'package:flag_maker_mobile/flag/live_preview.dart';
@@ -152,5 +154,26 @@ void main() {
       await tester.pump();
       expect(h.value['font_mm'], 17.5);
     });
+  });
+
+  testWidgets('the 3D turns: a drag of 8 px is one turn, the arrows step one', (tester) async {
+    final png = (await tester.runAsync(() async {
+      final r = ui.PictureRecorder();
+      Canvas(r).drawRect(const Rect.fromLTWH(0, 0, 60, 60), Paint());
+      final img = await r.endRecording().toImage(60, 60);
+      return (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+    }))!;
+    await tester.pumpWidget(MaterialApp(
+        home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: SpinViewer(png)))));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+    String label() => tester.getSemantics(find.byType(SpinViewer)).label;
+    expect(find.bySemanticsLabel(RegExp('סיבוב 0 מעלות')), findsOneWidget);
+    await tester.dragFrom(tester.getCenter(find.byType(SpinViewer)), const Offset(17, 0), touchSlopX: 0);
+    await tester.pump();
+    expect(find.bySemanticsLabel(RegExp('סיבוב 20 מעלות')), findsOneWidget);
+    await tester.tap(find.byTooltip('סיבוב לצד השני'));
+    await tester.pump();
+    expect(find.bySemanticsLabel(RegExp('סיבוב 10 מעלות')), findsOneWidget, reason: label());
   });
 }

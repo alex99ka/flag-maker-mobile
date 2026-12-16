@@ -130,7 +130,7 @@ class ServerException implements Exception {
 
 AppError classify(Object e) => switch (e) {
       AppError() => e,
-      ServerException(detail: final d?) => _fromServer(d.code, d.message),
+      ServerException(detail: final d?) => fromServer(d.code, d.message),
       TimeoutException() => Errors.tooSlow,
       SocketException() || HttpException() => Errors.noConnection,
       FirebaseAuthException(code: 'network-request-failed') =>
@@ -214,9 +214,9 @@ Future<List<String>> recentErrors() async {
   }
 }
 
-/// The catalog's entry for a server code, with the server's more specific
+/// The catalog's entry for a server code (also a build's state.code), with the server's more specific
 /// message as the reason (e.g. which setting the engine refused).
-AppError _fromServer(String code, String message) {
+AppError fromServer(String code, String message) {
   final known = Errors.all.where((e) => e.code == code).firstOrNull ?? Errors.serverBug;
   return AppError(known.code, message.isEmpty ? known.why : message, known.todo);
 }

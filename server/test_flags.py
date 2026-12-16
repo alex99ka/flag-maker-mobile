@@ -95,10 +95,11 @@ def test_build_then_send_once(client, monkeypatch, tmp_path):
         path.with_suffix(".png").write_bytes(b"png")
         path.with_suffix(".json").write_text(json.dumps({"options": {}}), encoding="utf8")
 
-    sent = {}
+    sent, pushes = {}, []
+    monkeypatch.setattr(flags, "_notify", lambda *a: pushes.append(a))
     monkeypatch.setattr(flags, "export", fake_export)
     monkeypatch.setattr(flags.crm_link, "send", lambda cfg, rid, files, note, est: sent.update(cfg=cfg, rid=rid, files=files, note=note, est=est) or {"n": 3, "id": "v3"})
-    assert client.post(f"/api/builds/{bid}/send", json={"request_id": "r1", "note": "היי"}).status_code == 200
+    assert client.post(f"/api/builds/{bid}/send", json={"request_id": "r1", "note": "היי", "title": "דנה & יואב"}).status_code == 200
     b = wait(client, bid, ("sent", "send_failed"))
     assert b["state"] == "sent" and b["version"] == 3, b
     assert sent["cfg"] == {"url": "http://crm.test", "key": "k"} and sent["rid"] == "r1" and sent["note"] == "היי"
@@ -106,6 +107,7 @@ def test_build_then_send_once(client, monkeypatch, tmp_path):
     recipe = json.loads(sent["files"]["recipe"].read_text(encoding="utf8"))
     assert recipe["crm_request"] == "r1" and recipe["made_on"] == "phone"
     assert set(sent["files"]) == {"preview", "model", "recipe", "spin", "spin_asm"}
+    assert [p[1:3] for p in pushes] == [("גרסה 3 עלתה ל-CRM", "דנה & יואב")] and pushes[0][0]  # to the sender
     assert client.post(f"/api/builds/{bid}/send", json={"request_id": "r1"}).status_code == 409  # once
 
 

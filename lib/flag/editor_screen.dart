@@ -8,6 +8,7 @@ import '../core/errors.dart';
 import '../core/tour.dart';
 import '../ui/skeleton.dart';
 import 'api.dart';
+import 'build_screen.dart';
 import 'flag_form.dart';
 import 'history.dart';
 import 'live_preview.dart';
@@ -160,6 +161,23 @@ class _EditorScreenState extends State<EditorScreen> {
           ],
         ),
         body: TourTarget('editor.preview', child: _body()),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: TourTarget(
+              'editor.build',
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                icon: const Icon(Icons.view_in_ar),
+                label: const Text('תלת מימד ושליחה'),
+                onPressed: h == null
+                    ? null
+                    : () => Navigator.push(context, MaterialPageRoute<void>(
+                        builder: (_) => BuildScreen(request: widget.request, options: h.value))),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

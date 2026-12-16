@@ -18,8 +18,8 @@ import 'update.dart';
 ///
 /// The types every app starts with. A new app adds its own.
 const notificationTypes = <String, String>{
-  'updates': 'כשיש גרסה חדשה',
-  'morning': 'סיכום בוקר',
+  'versions': 'כשגרסה ששלחתי עלתה ל-CRM (או נכשלה)',
+  'updates': 'כשיש גרסה חדשה של האפליקציה',
 };
 
 final _local = FlutterLocalNotificationsPlugin();

@@ -131,6 +131,13 @@ final fullTour = <TourStep>[
     optional: true,
   ),
   const TourStep(
+    'תלת מימד ושליחה',
+    'כשהדגל מוכן: השרת מצייר אותו מכל הכיוונים, מסובבים באצבע, ומשם שולחים '
+        'ל-CRM. Bambu בשרת מכין את הקובץ, והטלפון לא מוריד שום דבר.',
+    target: 'editor.build',
+    optional: true,
+  ),
+  const TourStep(
     'חזרה לרשימה',
     'לחצו על החץ כדי לחזור לבקשות.',
     target: 'editor.back',
