@@ -8,9 +8,7 @@
 3. **Windows**: Google Cloud console › flag-maker-mobile › APIs & Services › Credentials › Create OAuth client › Desktop app.
    ואז: `gh variable set GOOGLE_DESKTOP_CLIENT_ID -R alex99ka/flag-maker-mobile -b <id>` ו-`gh secret set GOOGLE_DESKTOP_CLIENT_SECRET -R alex99ka/flag-maker-mobile` (מדביקים).
 4. **גיבוי מפתח החתימה ל-Drive**: `C:\Users\User\.keystores\flag-maker-mobile.p12` ו-`flag-maker-mobile\android\key.properties` (הסיסמה רק שם וב-GitHub secrets).
-5. **התראות GitHub** על Google API Key (2): Security › Secret scanning › Close as false positive (מפתחות Firebase של הלקוח, ציבוריים מטבעם).
-6. **Uptime Kuma**: מוניטור HTTP ל-`https://pi5-home-server-ts.tail4f470e.ts.net:8443/flag-maker/health` (אחרי סעיף 1).
-7. החלטה: deploy key לקריאה בלבד מ-interview-flag-maker, כדי ש-CI יריץ את בדיקות השרת (בלי זה הן רצות רק במחשב).
+5. **Uptime Kuma**: מוניטור HTTP ל-`https://pi5-home-server-ts.tail4f470e.ts.net:8443/flag-maker/health` (אחרי סעיף 1).
 
 ## אצל Claude
 
