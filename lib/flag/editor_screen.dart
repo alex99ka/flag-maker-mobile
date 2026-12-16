@@ -35,19 +35,52 @@ class _EditorScreenState extends State<EditorScreen> {
   /// Needs CRM's `latestVersionId` in /fm/requests (asked for 16.12).
   String? get _versionId => widget.request['latestVersionId'] as String?;
 
-  /// The CRM's last version in place of the draft: one undoable step.
-  Future<void> _openVersion() async {
+  bool get _hasVersions => ((widget.request['latestVersion'] as num?) ?? 0) > 0;
+
+  /// A version from the CRM (any of them, chosen in a list) in place of the
+  /// current design: one undoable step.
+  Future<void> _openVersion(String id, Object? n) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final v = await FlagApi.version(_versionId!);
+      final v = await FlagApi.version(id);
       final h = _history!;
       h.replace({...h.value, for (final e in v.entries) if (h.value.containsKey(e.key)) e.key: e.value});
       messenger.showSnackBar(SnackBar(
-        content: Text('נפתחה גרסה ${widget.request['latestVersion']} מה-CRM'),
+        content: Text('נפתחה גרסה $n מה-CRM'),
         action: SnackBarAction(label: 'ביטול', onPressed: h.undo),
       ));
     } catch (e) {
       showError(messenger, e, 'פתיחת הגרסה נכשלה');
+    }
+  }
+
+  Future<void> _chooseVersion() async {
+    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => VersionSheet(requestId: '${widget.request['id']}'),
+    );
+    if (picked != null) await _openVersion('${picked['id']}', picked['n']);
+  }
+
+  /// Like the PC's Defaults menu: names and parts stay per design.
+  Future<void> _defaults(String what) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final h = _history!;
+    try {
+      final d = what == 'save' ? await FlagApi.saveDefaults(h.value) : _schema!.defaults;
+      if (what == 'save') {
+        _schema = FlagSchema(_schema!.engine, _schema!.sections, d);
+        messenger.showSnackBar(const SnackBar(content: Text('המידות וההגדרות האלה הן עכשיו ברירת המחדל לדגלים חדשים')));
+      } else {
+        h.replace({...d, for (final k in perDesign) if (h.value.containsKey(k)) k: h.value[k]});
+        messenger.showSnackBar(SnackBar(
+          content: const Text('חזר לברירת המחדל (השמות נשארו)'),
+          action: SnackBarAction(label: 'ביטול', onPressed: h.undo),
+        ));
+      }
+    } catch (e) {
+      showError(messenger, e, 'השמירה נכשלה');
     }
   }
 
@@ -152,11 +185,23 @@ class _EditorScreenState extends State<EditorScreen> {
                 ]),
               ),
             ),
-            if (_versionId != null && h != null)
-              IconButton(
-                tooltip: 'פתיחת גרסה ${widget.request['latestVersion']} מה-CRM',
-                icon: const Icon(Icons.history),
-                onPressed: _openVersion,
+            if (_hasVersions && h != null)
+              TourTarget(
+                'editor.versions',
+                child: IconButton(
+                  tooltip: 'פתיחת גרסה מה-CRM',
+                  icon: const Icon(Icons.history),
+                  onPressed: _chooseVersion,
+                ),
+              ),
+            if (h != null)
+              PopupMenuButton<String>(
+                tooltip: 'עוד',
+                onSelected: _defaults,
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'save', child: Text('שמירה כברירת המחדל שלי')),
+                  PopupMenuItem(value: 'reset', child: Text('איפוס לברירת המחדל שלי')),
+                ],
               ),
           ],
         ),
@@ -217,6 +262,64 @@ class _EditorScreenState extends State<EditorScreen> {
 }
 
 /// The server's 2D picture, its width and the letter height it reached.
+/// Names and parts belong to the design, never to "my defaults" (as on the PC).
+const perDesign = ['first', 'second', 'more_names', 'export_part', 'export_color', 'cone_lock'];
+
+/// The request's versions in the CRM, newest first. Only those made in Flag
+/// Maker (PC or phone) carry settings to open.
+class VersionSheet extends StatelessWidget {
+  const VersionSheet({super.key, required this.requestId, this.load = FlagApi.versions});
+  final String requestId;
+  final Future<List<Map<String, dynamic>>> Function(String) load;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: load(requestId),
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(errorText(snap.error!, 'רשימת הגרסאות לא נטענה'), textAlign: TextAlign.center),
+                );
+              }
+              if (!snap.hasData) {
+                return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+              }
+              final list = snap.data!;
+              return ListView(shrinkWrap: true, children: [
+                const ListTile(title: Text('איזו גרסה לפתוח?', style: TextStyle(fontWeight: FontWeight.w700))),
+                if (list.isEmpty) const ListTile(title: Text('לבקשה הזו עוד אין גרסאות')),
+                for (final v in list)
+                  ListTile(
+                    enabled: v['hasRecipe'] == true,
+                    leading: CircleAvatar(child: Text('${v['n']}')),
+                    title: Text([
+                      'גרסה ${v['n']}',
+                      if ('${v['createdAt'] ?? ''}'.length >= 10) _date('${v['createdAt']}'),
+                    ].join(' · ')),
+                    subtitle: Text(v['hasRecipe'] == true
+                        ? ('${v['note'] ?? ''}'.isEmpty ? 'מ-Flag Maker' : '${v['note']}')
+                        : 'הועלתה בלי הגדרות, אי אפשר לפתוח'),
+                    onTap: () => Navigator.pop(context, v),
+                  ),
+              ]);
+            },
+          ),
+        ),
+      );
+
+  /// 2026-12-16T18:30:00Z → 16.12 20:30 (the phone's time zone).
+  static String _date(String iso) {
+    final t = DateTime.tryParse(iso)?.toLocal();
+    if (t == null) return iso.substring(0, 10);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${t.day}.${t.month} ${two(t.hour)}:${two(t.minute)}';
+  }
+}
+
 class PreviewPanel extends StatelessWidget {
   const PreviewPanel(this.preview, {super.key});
   final LivePreview preview;

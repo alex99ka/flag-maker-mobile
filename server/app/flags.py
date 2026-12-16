@@ -137,6 +137,20 @@ def defaults() -> dict:
     return base
 
 
+# Per design, never part of "my defaults" (as on the PC's "Save current sizes as my defaults").
+PER_DESIGN = ("first", "second", "more_names", "export_part", "export_parts", "export_color", "full_system", "cone_lock")
+
+
+def save_defaults(changes: dict) -> dict:
+    """The phone's "save as my defaults": the sizes and settings, checked like a design, to data/defaults.json."""
+    saved = {k: v for k, v in asdict(options(changes)).items() if k not in PER_DESIGN}
+    p = data() / "defaults.json"
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf8")
+    os.replace(tmp, p)
+    return from_recipe({})
+
+
 def editable() -> dict[str, dict]:
     return {f["key"]: f for s in schema() for f in s["fields"]}
 
@@ -264,11 +278,26 @@ def start_build(changes: dict) -> str:
     return build_id
 
 
+def _estimate(g: Generator, layout: dict) -> dict | None:
+    """Price and time from Gift Factory's real rates (a copy in data/GiftFactory); None without them, never made-up numbers."""
+    gf = data() / "GiftFactory"
+    if not (gf / "rates.json").exists():
+        return None
+    e = business.estimate(business.grams(g.parts(layout), layout["options"].infill_percent), home=gf)
+    e["sliced"] = False
+    return e
+
+
 def _build(d: Path, o: Options) -> None:
     try:
         with _build_lock:
             g = _engine("build")
             layout = g.layout(o)
+            try:
+                estimate = _estimate(g, layout)
+            except Exception:  # noqa: BLE001  the pictures matter more than the quote
+                log.exception("estimate failed")
+                estimate = None
             (d / "spin.jpg").write_bytes(crm_link.spin(*scene(g.parts(layout), layout["options"])))
             try:
                 # The flag on the microphone, as the PC's Send to CRM renders it.
@@ -277,7 +306,7 @@ def _build(d: Path, o: Options) -> None:
                 (d / "spin_asm.jpg").write_bytes(crm_link.spin(*scene(g.parts(full), full["options"])))
             except Exception:  # noqa: BLE001  a height the handle can't take: the plate view still goes
                 log.info("no assembled view for %s", d.name)
-        _state(d, state="built")
+        _state(d, state="built", estimate=estimate)
     except ValueError as e:
         _state(d, state="failed", code="M1", error=str(e))
     except Exception as e:  # noqa: BLE001
@@ -336,13 +365,7 @@ def _send(d: Path, request_id: str, note: str, uid: str = "", title: str = "") -
             r = json.loads(recipe.read_text(encoding="utf8"))
             r.update(crm_request=request_id, made_on="phone")
             recipe.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf8")
-            # Prices only from Gift Factory's real rates (a copy in data/GiftFactory); never the engine's fallback numbers.
-            gf = data() / "GiftFactory"
-            estimate = None
-            if (gf / "rates.json").exists():
-                layout = g.layout(o)
-                estimate = business.estimate(business.grams(g.parts(layout), layout["options"].infill_percent), home=gf)
-                estimate["sliced"] = False
+            estimate = _estimate(g, g.layout(o))
         _state(d, step="upload")
         v = crm_link.send(crm(), request_id, dict(preview=path.with_suffix(".png"), model=path, recipe=recipe, spin=d / "spin.jpg", spin_asm=d / "spin_asm.jpg"), note, estimate)
         _state(d, state="sent", step=None, version=v.get("n"), version_id=v.get("id"))
@@ -360,6 +383,16 @@ def _send(d: Path, request_id: str, note: str, uid: str = "", title: str = "") -
 
 def requests_open() -> list[dict]:
     return crm_link.open_requests(crm())
+
+
+def versions(request_id: str) -> list[dict]:
+    """A request's versions, newest first: {id, n, state, note, source, createdAt, hasRecipe}."""
+    try:
+        return json.loads(crm_link._call(crm(), "GET", f"/fm/requests/{request_id}/versions", timeout=crm_link.QUICK))
+    except crm_link.CrmError as e:
+        if "answered 404" in str(e) and "Not Found" in str(e):
+            raise crm_link.CrmError("ה-CRM עוד לא מחזיר את רשימת הגרסאות (עדכון CRM ממתין)") from None
+        raise
 
 
 def version(version_id: str) -> dict:

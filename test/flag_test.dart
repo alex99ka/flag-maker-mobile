@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flag_maker_mobile/core/errors.dart';
 import 'package:flag_maker_mobile/flag/api.dart';
 import 'package:flag_maker_mobile/flag/build_screen.dart';
+import 'package:flag_maker_mobile/flag/editor_screen.dart';
 import 'package:flag_maker_mobile/flag/flag_form.dart';
 import 'package:flag_maker_mobile/flag/history.dart';
 import 'package:flag_maker_mobile/flag/live_preview.dart';
@@ -175,5 +176,45 @@ void main() {
     await tester.tap(find.byTooltip('סיבוב לצד השני'));
     await tester.pump();
     expect(find.bySemanticsLabel(RegExp('סיבוב 10 מעלות')), findsOneWidget, reason: label());
+  });
+
+  test('the quote reads in shekels, hours and grams, and says which colours have no price', () {
+    expect(estimateText(null), isNull);
+    expect(
+      estimateText({'printMinutes': 80, 'grams': 51.6, 'suggestedAgorot': 4410, 'costAgorot': 2950, 'unpriced': ['red']}),
+      '≈ 52 גרם · 1:20 שעות הדפסה · מחיר מוצע ₪45 (עלות ₪30) · בלי מחיר ל: red',
+    );
+  });
+
+  testWidgets('versions: newest first, one without settings cannot be picked', (tester) async {
+    Map<String, dynamic>? picked;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            child: const Text('פתח'),
+            onPressed: () async => picked = await showModalBottomSheet<Map<String, dynamic>>(
+              context: context,
+              builder: (_) => VersionSheet(
+                requestId: 'r1',
+                load: (_) async => [
+                  {'id': 'v2', 'n': 2, 'hasRecipe': false, 'createdAt': '2026-12-16T10:00:00Z'},
+                  {'id': 'v1', 'n': 1, 'hasRecipe': true, 'note': 'מהמחשב'},
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('פתח'));
+    await tester.pumpAndSettle();
+    expect(find.text('הועלתה בלי הגדרות, אי אפשר לפתוח'), findsOneWidget);
+    await tester.tap(find.textContaining('גרסה 2'));
+    await tester.pumpAndSettle();
+    expect(picked, isNull); // disabled
+    await tester.tap(find.text('מהמחשב'));
+    await tester.pumpAndSettle();
+    expect(picked?['id'], 'v1');
   });
 }

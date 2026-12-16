@@ -171,6 +171,27 @@ def requests_open(_: User) -> list[dict]:
         raise crm_failed(e) from None
 
 
+@app.get("/api/requests/{request_id}/versions")
+def versions(request_id: str, _: User) -> list[dict]:
+    """To choose which version to keep editing (the PC's or the phone's)."""
+    if not request_id.isalnum() or len(request_id) > 100:
+        raise HTTPException(404, {"code": "M3", "message": "בקשה לא תקינה"})
+    try:
+        return flags.versions(request_id)
+    except flags.crm_link.CrmError as e:
+        raise crm_failed(e) from None
+
+
+@app.put("/api/defaults")
+def save_defaults(d: Design, user: User) -> dict:
+    """The current sizes and settings become the new designs' defaults (names and parts stay per design)."""
+    limit(user, "build")
+    try:
+        return {"defaults": flags.save_defaults(d.options)}
+    except flags.FlagError as e:
+        raise refused(e) from None
+
+
 @app.get("/api/versions/{version_id}")
 def version(version_id: str, _: User) -> dict:
     """A CRM version (made on the PC or the phone) back into the settings form."""

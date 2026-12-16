@@ -10,7 +10,7 @@ import 'package:home_widget/home_widget.dart';
 /// A new app replaces both with its own 2–3 (today / a key number / quick
 /// actions) and keeps this plumbing.
 const _package = 'com.alex99ka.flagmaker';
-const widgets = {'SummaryWidget': 'סיכום', 'QuickAddWidget': 'הוספה מהירה'};
+const widgets = {'SummaryWidget': 'בקשות דגל', 'QuickAddWidget': 'הבקשה האחרונה'};
 
 bool get homeWidgetsSupported =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -26,8 +26,9 @@ void updateHomeWidgets({required int open, List<String> titles = const []}) {
   () async {
     try {
       await HomeWidget.saveWidgetData('summary', data);
-      await HomeWidget.updateWidget(
-          qualifiedAndroidName: '$_package.SummaryWidget');
+      for (final w in widgets.keys) {
+        await HomeWidget.updateWidget(qualifiedAndroidName: '$_package.$w');
+      }
     } catch (_) {} // the widget keeps its last data
   }();
 }

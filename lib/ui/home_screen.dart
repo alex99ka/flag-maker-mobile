@@ -37,8 +37,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _checkUpdates();
     _lifecycle = AppLifecycleListener(onResume: _checkUpdates);
     WidgetsBinding.instance.addPostFrameCallback((_) => _afterFirstFrame());
-    // A tap on a home widget just opens the list, fresh.
-    _widgetTaps = listenWidgetTaps((_) => _refresh());
+    // A tap on a home widget opens the list, fresh; "last" goes on to the
+    // newest request's design.
+    _widgetTaps = listenWidgetTaps((action) async {
+      await _refresh();
+      final list = await _requests.catchError((_) => <Map<String, dynamic>>[]);
+      if (action == 'last' && list.isNotEmpty && mounted) {
+        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => EditorScreen(request: list.first)));
+      }
+    });
   }
 
   void _checkUpdates() {

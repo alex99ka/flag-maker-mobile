@@ -180,7 +180,14 @@ class _BuildScreenState extends State<BuildScreen> {
         ]);
       default: // built, send_failed
         final failed = _s == 'send_failed';
+        final quote = estimateText(_state['estimate']);
         return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (quote != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(quote, textAlign: TextAlign.center,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ),
           if (failed)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -209,6 +216,22 @@ class _BuildScreenState extends State<BuildScreen> {
         ]);
     }
   }
+}
+
+/// The server's quote (Gift Factory's rates; a volume estimate, not sliced):
+/// "≈ 52 גרם · 1:20 שעות · מחיר מוצע ₪45 (עלות ₪30)". Null without one.
+String? estimateText(Object? e) {
+  if (e is! Map) return null;
+  final minutes = (e['printMinutes'] as num?)?.round() ?? 0;
+  final grams = (e['grams'] as num?) ?? 0;
+  String ils(Object? agorot) => '₪${(((agorot as num?) ?? 0) / 100).ceil()}';
+  final unpriced = [for (final c in (e['unpriced'] as List?) ?? const []) '$c'];
+  return [
+    '≈ ${grams.round()} גרם',
+    '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')} שעות הדפסה',
+    'מחיר מוצע ${ils(e['suggestedAgorot'])} (עלות ${ils(e['costAgorot'])})',
+    if (unpriced.isNotEmpty) 'בלי מחיר ל: ${unpriced.join(', ')}',
+  ].join(' · ');
 }
 
 class _Message extends StatelessWidget {

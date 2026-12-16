@@ -136,3 +136,38 @@ def test_previews_are_rate_limited(client, monkeypatch):
     monkeypatch.setattr(flags, "preview", lambda _o: {"png": ""})
     codes = [client.post("/api/preview", json={"options": {}}).status_code for _ in range(21)]
     assert codes[:20] == [200] * 20 and codes[20] == 429
+
+
+def test_save_as_my_defaults_keeps_names_per_design(client, tmp_path):
+    before = client.get("/api/schema").json()["defaults"]
+    wider = before["names_width"] + 1
+    r = client.put("/api/defaults", json={"options": {"names_width": wider, "first": "דנה"}})
+    assert r.status_code == 200 and r.json()["defaults"]["names_width"] == wider
+    after = client.get("/api/schema").json()["defaults"]
+    assert after["names_width"] == wider and after["first"] == before["first"]  # names are never a default
+    saved = json.loads((tmp_path / "defaults.json").read_text(encoding="utf8"))
+    assert "first" not in saved and "export_part" not in saved
+    assert client.put("/api/defaults", json={"options": {"names_width": 99999}}).status_code == 422  # checked like a design
+
+
+def test_versions_list_and_a_crm_without_the_route(client, monkeypatch):
+    rows = [{"id": "v2", "n": 2, "hasRecipe": True}, {"id": "v1", "n": 1, "hasRecipe": False}]
+    calls = []
+    monkeypatch.setattr(flags.crm_link, "_call", lambda cfg, m, path, **kw: calls.append(path) or json.dumps(rows).encode())
+    assert client.get("/api/requests/r1/versions").json() == rows and calls == ["/fm/requests/r1/versions"]
+    assert client.get("/api/requests/r..1/versions").status_code == 404
+
+    def old_crm(*a, **kw):
+        raise flags.crm_link.CrmError('The CRM answered 404: Not Found')
+
+    monkeypatch.setattr(flags.crm_link, "_call", old_crm)
+    r = client.get("/api/requests/r1/versions")
+    assert r.status_code == 502 and "עוד לא" in r.json()["detail"]["message"]
+
+
+def test_the_build_carries_a_quote_only_with_gift_factory_rates(client, tmp_path):
+    (tmp_path / "GiftFactory").mkdir()
+    (tmp_path / "GiftFactory" / "rates.json").write_text("{}", encoding="utf8")
+    bid = client.post("/api/builds", json={"options": {"first": "דנה"}}).json()["id"]
+    b = wait(client, bid, ("built", "failed"))
+    assert b["state"] == "built" and b["estimate"]["printMinutes"] >= 1 and b["estimate"]["grams"] > 0, b

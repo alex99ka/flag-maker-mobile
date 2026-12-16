@@ -40,6 +40,19 @@ abstract final class FlagApi {
   static Future<void> send(String id, {required String requestId, String note = '', String title = ''}) =>
       server('POST', '/api/builds/$id/send', {'request_id': requestId, 'note': note, 'title': title});
 
+  /// A request's versions, newest first: {id, n, state, note, source,
+  /// createdAt, hasRecipe}. Only those with a recipe reopen.
+  static Future<List<Map<String, dynamic>>> versions(String requestId) async => [
+        for (final v in await server('GET', '/api/requests/${Uri.encodeComponent(requestId)}/versions') as List)
+          (v as Map).cast<String, dynamic>()
+      ];
+
+  /// The current sizes and settings become the defaults of new designs
+  /// (names and parts stay per design). Returns the new defaults.
+  static Future<Map<String, dynamic>> saveDefaults(Map<String, dynamic> options) async =>
+      ((await server('PUT', '/api/defaults', {'options': options}) as Map)['defaults'] as Map)
+          .cast<String, dynamic>();
+
   /// A saved CRM version (from the PC or the phone) as settings.
   static Future<Map<String, dynamic>> version(String id) async =>
       ((await server('GET', '/api/versions/${Uri.encodeComponent(id)}')
