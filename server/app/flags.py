@@ -390,9 +390,14 @@ def versions(request_id: str) -> list[dict]:
     try:
         return json.loads(crm_link._call(crm(), "GET", f"/fm/requests/{request_id}/versions", timeout=crm_link.QUICK))
     except crm_link.CrmError as e:
-        if "answered 404" in str(e) and "Not Found" in str(e):
+        # A CRM without the list route answers 404, or 405 (the same path takes POST): offer the last version alone.
+        if not any(f"answered {c}" in str(e) for c in (404, 405)):
+            raise
+        r = next((x for x in requests_open() if x.get("id") == request_id), None)
+        if not r or not r.get("latestVersionId"):
             raise crm_link.CrmError("ה-CRM עוד לא מחזיר את רשימת הגרסאות (עדכון CRM ממתין)") from None
-        raise
+        return [{"id": r["latestVersionId"], "n": r.get("latestVersion"), "hasRecipe": True,
+                 "note": "הגרסה האחרונה (שאר הגרסאות יופיעו אחרי עדכון ה-CRM)"}]
 
 
 def version(version_id: str) -> dict:

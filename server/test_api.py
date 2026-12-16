@@ -103,6 +103,7 @@ def test_release_announced_once_prereleases_to_early_users_only(monkeypatch):
     sends = []
     monkeypatch.setattr(jobs, "send_to", lambda people, kind, title, *a, **k: sends.append((title, [u for u, _ in people])))
 
+    monkeypatch.setattr(jobs, "RELEASE_CHECK_MINUTES", 0)
     state = {}
     jobs.new_release(state)  # first run only learns what exists
     assert sends == []
@@ -113,3 +114,21 @@ def test_release_announced_once_prereleases_to_early_users_only(monkeypatch):
     releases[0]["prerelease"] = False  # promoted: everyone hears about it
     jobs.new_release(state)
     assert sends[-1] == ("גרסה 1.4.0 של האפליקציה", ["a", "v"])
+
+
+def test_github_is_asked_at_most_every_15_minutes(monkeypatch):
+    calls = []
+
+    class Res:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return []
+
+    monkeypatch.setattr(jobs.requests, "get", lambda *a, **k: calls.append(1) or Res())
+    state = {}
+    for _ in range(5):  # five minute ticks
+        jobs.new_release(state)
+    assert len(calls) == 1
+

@@ -158,10 +158,13 @@ def test_versions_list_and_a_crm_without_the_route(client, monkeypatch):
     assert client.get("/api/requests/r..1/versions").status_code == 404
 
     def old_crm(*a, **kw):
-        raise flags.crm_link.CrmError('The CRM answered 404: Not Found')
+        raise flags.crm_link.CrmError("The CRM answered 405: Method Not Allowed")
 
     monkeypatch.setattr(flags.crm_link, "_call", old_crm)
-    r = client.get("/api/requests/r1/versions")
+    monkeypatch.setattr(flags.crm_link, "open_requests", lambda cfg: [{"id": "r1", "latestVersion": 5, "latestVersionId": "v5"}, {"id": "r2", "latestVersion": 0}])
+    only = client.get("/api/requests/r1/versions").json()
+    assert [(v["id"], v["n"], v["hasRecipe"]) for v in only] == [("v5", 5, True)]  # the last one, until the CRM lists them
+    r = client.get("/api/requests/r2/versions")
     assert r.status_code == 502 and "עוד לא" in r.json()["detail"]["message"]
 
 

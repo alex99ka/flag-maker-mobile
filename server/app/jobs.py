@@ -74,7 +74,15 @@ def send_to(people: list[tuple[str, dict]], kind: str, title: str, body: str, da
 # --- the minute loop ------------------------------------------------------------
 
 
+RELEASE_CHECK_MINUTES = 15  # GitHub allows 60 unauthenticated calls an hour per address, shared by every app on homelab
+
+
 def new_release(state: dict) -> None:
+    now = datetime.now(timezone.utc)
+    last = state.get("releases_checked_at")
+    if last and now - datetime.fromisoformat(last) < timedelta(minutes=RELEASE_CHECK_MINUTES):
+        return
+    state["releases_checked_at"] = now.isoformat()
     r = requests.get(
         f"https://api.github.com/repos/{os.environ['GITHUB_REPO']}/releases?per_page=5",
         headers={"Accept": "application/vnd.github+json"},
