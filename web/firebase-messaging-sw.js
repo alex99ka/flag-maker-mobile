@@ -6,11 +6,11 @@ importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js
 importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-compat.js");
 
 firebase.initializeApp({
-  apiKey: "REPLACE",
-  appId: "REPLACE",
-  messagingSenderId: "REPLACE",
-  projectId: "REPLACE",
-  authDomain: "REPLACE.firebaseapp.com",
-  storageBucket: "REPLACE.firebasestorage.app",
+  apiKey: "AIzaSyAVXP4IIK5EpczDkorwgrSuQAl8pKlUBk8",
+  appId: "1:356188703659:web:27139db9ea2885617be0ee",
+  messagingSenderId: "356188703659",
+  projectId: "flag-maker-mobile",
+  authDomain: "flag-maker-mobile.firebaseapp.com",
+  storageBucket: "flag-maker-mobile.firebasestorage.app",
 });
 firebase.messaging();

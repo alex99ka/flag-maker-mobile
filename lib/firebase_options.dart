@@ -1,4 +1,4 @@
-// Placeholder until the app has its Firebase project. Fill it from
+// The Firebase project flag-maker-mobile (16.12.2026). Refresh from
 // `firebase.cmd apps:sdkconfig <WEB|ANDROID> <appId> --project <id>` (the web
 // config serves Windows too). These values are public by design: they name
 // the project, the security rules protect it.
@@ -16,19 +16,19 @@ class DefaultFirebaseOptions {
   }
 
   static const web = FirebaseOptions(
-    apiKey: 'REPLACE',
-    appId: 'REPLACE',
-    messagingSenderId: 'REPLACE',
-    projectId: 'REPLACE',
-    authDomain: 'REPLACE.firebaseapp.com',
-    storageBucket: 'REPLACE.firebasestorage.app',
+    apiKey: 'AIzaSyAVXP4IIK5EpczDkorwgrSuQAl8pKlUBk8',
+    appId: '1:356188703659:web:27139db9ea2885617be0ee',
+    messagingSenderId: '356188703659',
+    projectId: 'flag-maker-mobile',
+    authDomain: 'flag-maker-mobile.firebaseapp.com',
+    storageBucket: 'flag-maker-mobile.firebasestorage.app',
   );
 
   static const android = FirebaseOptions(
-    apiKey: 'REPLACE',
-    appId: 'REPLACE',
-    messagingSenderId: 'REPLACE',
-    projectId: 'REPLACE',
-    storageBucket: 'REPLACE.firebasestorage.app',
+    apiKey: 'AIzaSyBgYygmMKfEQyYSeuSLzewgr9qFIRPwMcM',
+    appId: '1:356188703659:android:d5a33ec1ecf6f3f97be0ee',
+    messagingSenderId: '356188703659',
+    projectId: 'flag-maker-mobile',
+    storageBucket: 'flag-maker-mobile.firebasestorage.app',
   );
 }
