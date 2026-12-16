@@ -50,12 +50,31 @@ jobs:
     defaults:
       run:
         working-directory: server
+    # Without the deploy key (not set up yet) there is no engine: the server tests run on the PC only.
+    env:
+      HAS_ENGINE: ${{ secrets.ENGINE_DEPLOY_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - id: engine
+        if: env.HAS_ENGINE == 'true'
+        run: echo "ref=$(cat ENGINE_REF)" >> "$GITHUB_OUTPUT"
+      # Flag Maker's engine, from its private repo, at the commit the server ships with (read-only deploy key).
+      - uses: actions/checkout@v7
+        if: env.HAS_ENGINE == 'true'
+        with:
+          repository: alex99ka/interview-flag-maker
+          ref: ${{ steps.engine.outputs.ref }}
+          ssh-key: ${{ secrets.ENGINE_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: app
+          path: server/engine
       - uses: actions/setup-python@v6
+        if: env.HAS_ENGINE == 'true'
         with:
           python-version: '3.12'
-      - run: pip install -r requirements-dev.txt
-      - run: pytest -q test_api.py
+      - run: pip install -r requirements-dev.txt -r engine/app/requirements.txt
+        if: env.HAS_ENGINE == 'true'
+      - run: pytest -q
+        if: env.HAS_ENGINE == 'true'
