@@ -1,0 +1,37 @@
+# On homelab: ~/docker/flag-maker-mobile/ holds this, .env (mode 600), engine/ and data/.
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    # Docker keeps logs forever by default; the server's disk is shared.
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:?set GOOGLE_CLOUD_PROJECT in .env}
+      GITHUB_REPO: ${GITHUB_REPO:-alex99ka/flag-maker-mobile}
+      APP_NAME: ${APP_NAME:-מייקר דגלים}
+      # Firestore (the allowlist) + FCM, least privilege (README: "The server's key").
+      GOOGLE_APPLICATION_CREDENTIALS: /data/service-account.json
+      # The CRM on its own Docker network, with the same X-Studio-Key as the PC's Flag Maker (crm.json).
+      CRM_URL: ${CRM_URL:-http://print-studio-api-1:8000}
+      CRM_KEY: ${CRM_KEY:?set CRM_KEY in .env}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      WEB_ORIGINS: ${WEB_ORIGINS:-}
+      DATA_DIR: /data
+    volumes:
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
+    networks: [default, crm]
+    # Loopback only: Tailscale Funnel publishes it at :8443/flag-maker (README).
+    ports:
+      - "127.0.0.1:${PORT:-8030}:8000"
+networks:
+  crm:
+    name: print-studio_default
+    external: true
