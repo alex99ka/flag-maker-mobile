@@ -8,7 +8,7 @@ the "what's new" text inside the app, so write it for them, in Hebrew.
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-16
+## [0.2.1] - 2026-12-16
 
 הגרסה הראשונה של מייקר דגלים.
 

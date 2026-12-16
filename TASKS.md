@@ -19,4 +19,4 @@
    חוקי Firestore של `items` מה-app-shell עדיין שם: להסיר כשהאפליקציה תשמור משהו משלה או בשלב 5.
 3. שלב 4: קוד + בדיקות ✅ 16.12 (מסך תלת מימד, שליחה עם התקדמות, push לשולח), לא committed. נשאר: deploy של השרת, ובדיקה אמיתית מהטלפון לבקשת בדיקה (3MF נפתח ב-Bambu במחשב).
 4. שלב 5: הדרכה, ווידג'טים, הערכת מחיר (עותק של נתוני Gift Factory), ברירות מחדל.
-5. מה-app-shell: אייקון ומסך פתיחה; firebase_core 5 / auth 7.
+5. מה-app-shell: מסך פתיחה; firebase_core 5 / auth 7. להחזיר ל-app-shell: `/wd"4238"` ב-windows/CMakeLists.txt (firebase_auth נכשל ב-MSVC החדש של GitHub, 16.12).
