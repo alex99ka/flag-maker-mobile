@@ -88,6 +88,10 @@ def new_release(state: dict) -> None:
         headers={"Accept": "application/vnd.github+json"},
         timeout=20,
     )
+    # Other apps on homelab use up the shared limit (an unchanged-ETag answer counts too): try again in 15 minutes.
+    if r.status_code in (403, 429) and r.headers.get("X-RateLimit-Remaining") == "0":
+        log.warning("GitHub's hourly limit is used up; the release check waits")
+        return
     r.raise_for_status()
     releases = [x for x in r.json() if not x.get("draft")]
     if not releases:

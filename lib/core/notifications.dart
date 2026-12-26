@@ -1,3 +1,8 @@
+// shortcut: FCM tokens (getToken, onTokenRefresh) still work but are deprecated for
+// installation ids (register, onRegistered). Switch app, manifest and server/app/firebase.py
+// together, once a push is proven to arrive.
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';

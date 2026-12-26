@@ -7,7 +7,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { addDoc, collection, deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 
 let env;
 const ALEX = { uid: 'alex', email: 'alex@example.com', email_verified: true };
@@ -34,11 +34,8 @@ beforeEach(async () => {
       emails: ['alex@example.com', 'alex2@example.com'],
       earlyUsers: ['alex@example.com'],
     });
-    await setDoc(doc(f, 'items/one'), { title: 'חלב', done: false, by: 'alex', byName: 'Alex' });
   });
 });
-
-const item = { title: 'לחם', done: false, by: 'alex', byName: 'Alex', createdAt: new Date() };
 
 test('config/app is public, read-only', async () => {
   await assertSucceeds(getDoc(doc(db(null), 'config/app')));
@@ -63,30 +60,6 @@ test('users: own profile only, known fields only', async () => {
   await assertFails(deleteDoc(doc(db(ALEX), 'users/alex')));
 });
 
-test('items: allowed read and write, strangers nothing', async () => {
-  await assertSucceeds(getDoc(doc(db(ALEX), 'items/one')));
-  await assertSucceeds(addDoc(collection(db(ALEX), 'items'), item));
-  await assertFails(getDoc(doc(db(STRANGER), 'items/one')));
-  await assertFails(addDoc(collection(db(STRANGER), 'items'), item));
-  await assertFails(addDoc(collection(db(null), 'items'), item));
-});
-
-test('items: shape is enforced', async () => {
-  await assertFails(addDoc(collection(db(ALEX), 'items'), { ...item, extra: 1 }));
-  await assertFails(addDoc(collection(db(ALEX), 'items'), { ...item, title: '' }));
-  await assertFails(addDoc(collection(db(ALEX), 'items'), { ...item, title: 'x'.repeat(501) }));
-  await assertFails(addDoc(collection(db(ALEX), 'items'), { ...item, title: 5 }));
-});
-
-test('items: update touches only title and done; delete for the allowed', async () => {
-  await assertSucceeds(updateDoc(doc(db(ALEX), 'items/one'), { done: true }));
-  await assertSucceeds(updateDoc(doc(db(ALEX), 'items/one'), { title: 'חלב 3%' }));
-  await assertFails(updateDoc(doc(db(ALEX), 'items/one'), { by: 'someone' }));
-  await assertFails(updateDoc(doc(db(STRANGER), 'items/one'), { done: true }));
-  await assertFails(deleteDoc(doc(db(STRANGER), 'items/one')));
-  await assertSucceeds(deleteDoc(doc(db(ALEX), 'items/one')));
-});
-
 test('reports: create-only, own uid', async () => {
   const r = collection(db(ALEX), 'reports');
   await assertSucceeds(addDoc(r, { uid: 'alex', text: 'בעיה' }));
@@ -98,4 +71,5 @@ test('reports: create-only, own uid', async () => {
 test('anything else is denied', async () => {
   await assertFails(setDoc(doc(db(ALEX), 'secrets/x'), { a: 1 }));
   await assertFails(getDoc(doc(db(ALEX), 'secrets/x')));
+  await assertFails(getDoc(doc(db(ALEX), 'items/x'))); // the starter's example list, removed
 });

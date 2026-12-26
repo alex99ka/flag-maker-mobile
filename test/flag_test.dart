@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flag_maker_mobile/core/errors.dart';
@@ -10,6 +9,7 @@ import 'package:flag_maker_mobile/flag/flag_form.dart';
 import 'package:flag_maker_mobile/flag/history.dart';
 import 'package:flag_maker_mobile/flag/live_preview.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -127,7 +127,11 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Directionality(
           textDirection: TextDirection.rtl,
-          child: Scaffold(body: SingleChildScrollView(child: FlagForm(sections: sections, history: h))),
+          child: Focus(
+            autofocus: true,
+            onKeyEvent: (_, e) => undoKeys(h, e),
+            child: Scaffold(body: SingleChildScrollView(child: FlagForm(sections: sections, history: h))),
+          ),
         ),
       ));
       return h;
@@ -145,6 +149,42 @@ void main() {
       h.undo();
       await tester.pump();
       expect(find.text('דנה'), findsOneWidget);
+    });
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key, List<LogicalKeyboardKey> held) async {
+      for (final k in held) {
+        await tester.sendKeyDownEvent(k);
+      }
+      await tester.sendKeyEvent(key);
+      for (final k in held) {
+        await tester.sendKeyUpEvent(k);
+      }
+      await tester.pump();
+    }
+
+    testWidgets('keyboard: Ctrl or Cmd with Z undoes, Y and Shift+Z redo', (tester) async {
+      final h = await pump(tester);
+      for (final mod in [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.metaLeft]) {
+        h.set('heart', true);
+        await press(tester, LogicalKeyboardKey.keyZ, [mod]);
+        expect(h.value['heart'], isFalse);
+        await press(tester, LogicalKeyboardKey.keyY, [mod]);
+        expect(h.value['heart'], isTrue);
+        await press(tester, LogicalKeyboardKey.keyZ, [mod]);
+        await press(tester, LogicalKeyboardKey.keyZ, [mod, LogicalKeyboardKey.shiftLeft]);
+        expect(h.value['heart'], isTrue);
+        h.undo();
+      }
+    });
+
+    testWidgets('keyboard: in a text box Ctrl+Z leaves the rest of the design alone', (tester) async {
+      final h = await pump(tester);
+      h.set('heart', true);
+      await tester.pump();
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await press(tester, LogicalKeyboardKey.keyZ, [LogicalKeyboardKey.controlLeft]);
+      expect(h.value['heart'], isTrue);
     });
 
     testWidgets('+ stops at the top of the range, − steps by the field step', (tester) async {

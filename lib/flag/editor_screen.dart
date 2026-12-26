@@ -64,21 +64,36 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   /// Like the PC's Defaults menu: names and parts stay per design.
-  Future<void> _defaults(String what) async {
+  void _defaults(String what) {
     final messenger = ScaffoldMessenger.of(context);
     final h = _history!;
+    if (what == 'save') {
+      _saveDefaults(messenger, h.value, 'המידות וההגדרות האלה הן עכשיו ברירת המחדל לדגלים חדשים', 'ביטול');
+      return;
+    }
+    h.replace({..._schema!.defaults, for (final k in perDesign) if (h.value.containsKey(k)) k: h.value[k]});
+    messenger.showSnackBar(SnackBar(
+      content: const Text('חזר לברירת המחדל (השמות נשארו)'),
+      action: SnackBarAction(label: 'ביטול', onPressed: h.undo),
+    ));
+  }
+
+  /// The message's button puts the previous defaults back on the server; pressed again, it redoes.
+  Future<void> _saveDefaults(
+      ScaffoldMessengerState messenger, Map<String, dynamic> values, String done, String back) async {
+    final before = _schema!.defaults;
     try {
-      final d = what == 'save' ? await FlagApi.saveDefaults(h.value) : _schema!.defaults;
-      if (what == 'save') {
-        _schema = FlagSchema(_schema!.engine, _schema!.sections, d);
-        messenger.showSnackBar(const SnackBar(content: Text('המידות וההגדרות האלה הן עכשיו ברירת המחדל לדגלים חדשים')));
-      } else {
-        h.replace({...d, for (final k in perDesign) if (h.value.containsKey(k)) k: h.value[k]});
-        messenger.showSnackBar(SnackBar(
-          content: const Text('חזר לברירת המחדל (השמות נשארו)'),
-          action: SnackBarAction(label: 'ביטול', onPressed: h.undo),
-        ));
-      }
+      final d = await FlagApi.saveDefaults(values);
+      _schema = FlagSchema(_schema!.engine, _schema!.sections, d);
+      messenger.showSnackBar(SnackBar(
+        content: Text(done),
+        action: SnackBarAction(
+          label: back,
+          onPressed: () => back == 'ביטול'
+              ? _saveDefaults(messenger, before, 'ברירת המחדל הקודמת חזרה', 'ביצוע שוב')
+              : _saveDefaults(messenger, before, 'ברירת המחדל החדשה נשמרה שוב', 'ביטול'),
+        ),
+      ));
     } catch (e) {
       showError(messenger, e, 'השמירה נכשלה');
     }
@@ -131,31 +146,12 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
-  /// Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z by the key's place, so they work with a
-  /// Hebrew keyboard layout too. Inside a text box, its own undo goes first.
-  KeyEventResult _keys(FocusNode _, KeyEvent e) {
-    final h = _history;
-    if (h == null || e is KeyUpEvent || !HardwareKeyboard.instance.isControlPressed) {
-      return KeyEventResult.ignored;
-    }
-    final shift = HardwareKeyboard.instance.isShiftPressed;
-    if (e.physicalKey == PhysicalKeyboardKey.keyZ) {
-      shift ? h.redo() : h.undo();
-      return KeyEventResult.handled;
-    }
-    if (e.physicalKey == PhysicalKeyboardKey.keyY) {
-      h.redo();
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
   @override
   Widget build(BuildContext context) {
     final h = _history;
     return Focus(
       autofocus: true,
-      onKeyEvent: _keys,
+      onKeyEvent: (_, e) => undoKeys(_history, e),
       child: Scaffold(
         appBar: AppBar(
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -261,7 +257,27 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 }
 
-/// The server's 2D picture, its width and the letter height it reached.
+/// Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z (Cmd on Apple) by the key's place, so they work with a
+/// Hebrew keyboard layout too. Inside a text box they stay the box's own text undo.
+KeyEventResult undoKeys(DesignHistory? h, KeyEvent e) {
+  final keys = HardwareKeyboard.instance;
+  if (h == null || e is KeyUpEvent || !(keys.isControlPressed || keys.isMetaPressed)) {
+    return KeyEventResult.ignored;
+  }
+  if (FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null) {
+    return KeyEventResult.ignored;
+  }
+  if (e.physicalKey == PhysicalKeyboardKey.keyZ) {
+    keys.isShiftPressed ? h.redo() : h.undo();
+    return KeyEventResult.handled;
+  }
+  if (e.physicalKey == PhysicalKeyboardKey.keyY) {
+    h.redo();
+    return KeyEventResult.handled;
+  }
+  return KeyEventResult.ignored;
+}
+
 /// Names and parts belong to the design, never to "my defaults" (as on the PC).
 const perDesign = ['first', 'second', 'more_names', 'export_part', 'export_color', 'cone_lock'];
 
@@ -320,6 +336,7 @@ class VersionSheet extends StatelessWidget {
   }
 }
 
+/// The server's 2D picture, its width and the letter height it reached.
 class PreviewPanel extends StatelessWidget {
   const PreviewPanel(this.preview, {super.key});
   final LivePreview preview;

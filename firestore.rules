@@ -35,22 +35,6 @@ service cloud.firestore {
              'previousPlatform', 'lastPlatform', 'fcmTokens', 'notify']);
     }
 
-    // The starter's example list; a new app replaces it with its own.
-    match /items/{id} {
-      allow read, delete: if allowed();
-      // Create also serves undo, which restores another member's item, so
-      // `by` is not bound to the caller (accepted: a household app).
-      allow create: if allowed()
-        && request.resource.data.keys().hasOnly(['title', 'done', 'by', 'byName', 'createdAt'])
-        && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
-        && request.resource.data.title.size() <= 500;
-      allow update: if allowed()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'done'])
-        && request.resource.data.title is string
-        && request.resource.data.title.size() <= 500;
-    }
-
     // Problem reports when there is no home server: write-only; the notifier
     // forwards them to Telegram with the Admin SDK.
     match /reports/{id} {

@@ -10,7 +10,7 @@ notifications, Hebrew error codes, problem reports to Telegram, a diagnostics
 screen, an interactive walkthrough with what's-new per release, home widgets,
 data export, daily Drive backups, light and dark themes, RTL.
 
-The example feature is one shared list (`items`). A new app replaces it.
+The app keeps nothing of its own in Firestore: designs live in the CRM, drafts on the device.
 
 ## Start a new app from this
 
@@ -105,8 +105,7 @@ GitHub Releases ◄── release.yml (tag)        Pi: server/ (Docker, Tailscal
   Android, the signature matches the installed app.
 
 Known limits, accepted for a household app: anyone who can publish releases
-on the GitHub repo can ship an update (keep 2FA on); an item's "added by" is
-not enforced by the rules (undo restores others' items); the Windows installer
+on the GitHub repo can ship an update (keep 2FA on); the Windows installer
 is unsigned, so SmartScreen warns on first install.
 
 ## Versioning

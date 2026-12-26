@@ -91,6 +91,8 @@ def test_release_announced_once_prereleases_to_early_users_only(monkeypatch):
     ]
 
     class Res:
+        status_code = 200
+
         def raise_for_status(self):
             pass
 
@@ -120,6 +122,8 @@ def test_github_is_asked_at_most_every_15_minutes(monkeypatch):
     calls = []
 
     class Res:
+        status_code = 200
+
         def raise_for_status(self):
             pass
 
@@ -132,3 +136,15 @@ def test_github_is_asked_at_most_every_15_minutes(monkeypatch):
         jobs.new_release(state)
     assert len(calls) == 1
 
+
+def test_github_limit_used_up_waits_but_a_real_403_is_reported(monkeypatch):
+    res = jobs.requests.Response()
+    res.status_code = 403
+    res.headers["X-RateLimit-Remaining"] = "0"
+    monkeypatch.setattr(jobs.requests, "get", lambda *a, **k: res)
+    state = {}
+    jobs.new_release(state)
+    assert "releases_primed" not in state  # nothing learned, nothing announced
+    res.headers["X-RateLimit-Remaining"] = "30"
+    with pytest.raises(jobs.requests.HTTPError):
+        jobs.new_release({})
